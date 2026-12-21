@@ -846,6 +846,25 @@ impl DBusInterfacePrimary {
         Ok(())
     }
 
+    /// Returns all of the currently set manual app focus ids
+    async fn get_baselayer_app_ids(&self) -> fdo::Result<Vec<u32>> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .get_baselayer_app_ids()
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default())
+    }
+
+    /// Focuses the apps with the given app ids
+    async fn set_baselayer_app_ids(&self, app_ids: Vec<u32>) -> fdo::Result<()> {
+        self.ensure_connected().await;
+        self.xwayland
+            .set_baselayer_app_ids(app_ids)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(())
+    }
+
     /// Returns the currently set manual focus
     async fn get_baselayer_window(&self) -> fdo::Result<u32> {
         self.ensure_connected().await;

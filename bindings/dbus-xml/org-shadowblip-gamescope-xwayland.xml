@@ -122,6 +122,18 @@
     <method name="RemoveBaselayerAppId">
     </method>
     <!--
+     Returns all of the currently set manual app focus ids
+     -->
+    <method name="GetBaselayerAppIds">
+      <arg type="au" direction="out"/>
+    </method>
+    <!--
+     Focuses the apps with the given app ids
+     -->
+    <method name="SetBaselayerAppIds">
+      <arg name="app_ids" type="au" direction="in"/>
+    </method>
+    <!--
      Returns the currently set manual focus
      -->
     <method name="GetBaselayerWindow">

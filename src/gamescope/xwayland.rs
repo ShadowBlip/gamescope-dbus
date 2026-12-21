@@ -748,6 +748,36 @@ impl DBusInterfacePrimary {
         Ok(())
     }
 
+    /// Set the input focus and overlay atoms on the given window with a single
+    /// flush, so a toggle can never be split across two gamescope focus passes.
+    async fn set_window_state(
+        &self,
+        window_id: u32,
+        input_focus: u32,
+        overlay: u32,
+    ) -> fdo::Result<()> {
+        self.ensure_connected().await;
+        self.xwayland
+            .set_window_state(window_id, input_focus, overlay)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(())
+    }
+
+    /// Returns the current GAMESCOPE_INPUT_COUNTER value. Gamescope bumps it
+    /// every time input is routed into the composite.
+    async fn get_input_counter(&self) -> fdo::Result<u32> {
+        self.ensure_connected().await;
+        let root_id = self
+            .xwayland
+            .get_root_window_id()
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        let value = self
+            .xwayland
+            .get_one_xprop(root_id, GamescopeAtom::InputCounter)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default())
+    }
+
     /// Set the given window as a notification. This should be set to "1" when some
     /// UI wants to be shown but not intercept input.
     async fn set_notification(&self, window_id: u32, value: u32) -> fdo::Result<()> {

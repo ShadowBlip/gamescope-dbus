@@ -56,6 +56,22 @@
       <arg name="value" type="u" direction="in"/>
     </method>
     <!--
+     Set the input focus and overlay atoms on the given window with a single
+     flush, so a toggle can never be split across two gamescope focus passes
+     -->
+    <method name="SetWindowState">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg name="input_focus" type="u" direction="in"/>
+      <arg name="overlay" type="u" direction="in"/>
+    </method>
+    <!--
+     Returns the current GAMESCOPE_INPUT_COUNTER value. Gamescope bumps it every
+     time input is routed into the composite
+     -->
+    <method name="GetInputCounter">
+      <arg type="u" direction="out"/>
+    </method>
+    <!--
      Set the given window as a notification. This should be set to "1" when some
      UI wants to be shown but not intercept input.
      -->

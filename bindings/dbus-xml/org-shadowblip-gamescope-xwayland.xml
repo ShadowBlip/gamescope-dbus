@@ -349,6 +349,13 @@
       <arg type="b" direction="out"/>
     </method>
     <!--
+     Returns true if the given window currently intercepts input
+     -->
+    <method name="HasInputFocus">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="b" direction="out"/>
+    </method>
+    <!--
      Get the geometry of the given window (width, height, x, y)
      -->
     <method name="GetGeometryForWindow">

@@ -56,9 +56,33 @@
       <arg name="value" type="u" direction="in"/>
     </method>
     <!--
+     Set the input focus and overlay atoms on the given window with a single
+     flush, so a toggle can never be split across two gamescope focus passes
+     -->
+    <method name="SetWindowState">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg name="input_focus" type="u" direction="in"/>
+      <arg name="overlay" type="u" direction="in"/>
+    </method>
+    <!--
+     Returns the current GAMESCOPE_INPUT_COUNTER value. Gamescope bumps it every
+     time input is routed into the composite
+     -->
+    <method name="GetInputCounter">
+      <arg type="u" direction="out"/>
+    </method>
+    <!--
      Set the given window as a notification. This should be set to "1" when some
      UI wants to be shown but not intercept input.
      -->
+    <!--
+     Get the notification status for the given window. A non-zero value means a
+     notification is currently shown on the window
+     -->
+    <method name="GetNotification">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="u" direction="out"/>
+    </method>
     <method name="SetNotification">
       <arg name="window_id" type="u" direction="in"/>
       <arg name="value" type="u" direction="in"/>
@@ -69,6 +93,16 @@
     <method name="SetExternalOverlay">
       <arg name="window_id" type="u" direction="in"/>
       <arg name="value" type="u" direction="in"/>
+    </method>
+    <!--
+     Sets the display mode control for Gamescope on the given xwayland instance
+     to change the display resolution
+     -->
+    <method name="SetModeControl">
+      <arg name="xwayland_id" type="u" direction="in"/>
+      <arg name="width" type="u" direction="in"/>
+      <arg name="height" type="u" direction="in"/>
+      <arg name="super_res" type="u" direction="in"/>
     </method>
     <!--
      Returns the currently set manual app focus
@@ -86,6 +120,18 @@
      Removes the baselayer property to un-focus an app
      -->
     <method name="RemoveBaselayerAppId">
+    </method>
+    <!--
+     Returns all of the currently set manual app focus ids
+     -->
+    <method name="GetBaselayerAppIds">
+      <arg type="au" direction="out"/>
+    </method>
+    <!--
+     Focuses the apps with the given app ids
+     -->
+    <method name="SetBaselayerAppIds">
+      <arg name="app_ids" type="au" direction="in"/>
     </method>
     <!--
      Returns the currently set manual focus
@@ -165,6 +211,32 @@
      Returns whether or not the overlay window is currently focused
      -->
     <property name="OverlayFocused" type="b" access="read"/>
+    <!--
+     Returns whether or not HDR is supported on the current display
+     -->
+    <property name="HdrSupported" type="b" access="read"/>
+    <!--
+     Returns whether or not HDR is currently enabled on the current display
+     -->
+    <property name="HdrEnabled" type="b" access="readwrite"/>
+    <!--
+     Returns whether or not the current display is an external display
+     -->
+    <property name="IsDisplayExternal" type="b" access="read"/>
+    <!--
+     Returns the refresh rate of the current display
+     -->
+    <property name="DisplayRefreshRate" type="u" access="read"/>
+    <!--
+     Returns whether or not variable refresh rate is supported on the current
+     display
+     -->
+    <property name="VrrSupported" type="b" access="read"/>
+    <!--
+     Returns whether or not variable refresh rate is currently enabled on the
+     current display
+     -->
+    <property name="VrrEnabled" type="b" access="readwrite"/>
   </interface>
   <interface name="org.freedesktop.DBus.Introspectable">
     <method name="Introspect">
@@ -209,6 +281,15 @@
     <signal name="WindowPropertyChanged">
       <arg name="window" type="u"/>
       <arg name="prop" type="s"/>
+    </signal>
+    <!--
+     Fires when a window is created or destroyed on this XWayland instance. The
+     event is either "Created" or "Destroyed"
+     -->
+    <signal name="WindowLifecycle">
+      <arg name="event" type="s"/>
+      <arg name="window_id" type="u"/>
+      <arg name="is_primary" type="b"/>
     </signal>
     <!--
      Start watching the given window. The [WindowPropertyChanged] signal
@@ -259,6 +340,34 @@
     <method name="GetAllWindows">
       <arg name="window_id" type="u" direction="in"/>
       <arg type="au" direction="out"/>
+    </method>
+    <!--
+     Returns true if the given window still exists on this XWayland instance
+     -->
+    <method name="HasWindow">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="b" direction="out"/>
+    </method>
+    <!--
+     Returns true if the given window currently intercepts input
+     -->
+    <method name="HasInputFocus">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="b" direction="out"/>
+    </method>
+    <!--
+     Get the geometry of the given window (width, height, x, y)
+     -->
+    <method name="GetGeometryForWindow">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg name="geometry" type="(qqnn)" direction="out"/>
+    </method>
+    <!--
+     Get the external overlay status for the given window
+     -->
+    <method name="GetExternalOverlay">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="u" direction="out"/>
     </method>
     <!--
      Returns the currently set app ID on the given window

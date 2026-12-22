@@ -300,6 +300,26 @@ impl DBusInterface {
         Ok(value)
     }
 
+    /// Returns true if the given window still exists on this XWayland instance
+    async fn has_window(&self, window_id: u32) -> fdo::Result<bool> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .has_window(window_id)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value)
+    }
+
+    /// Returns true if the given window currently intercepts input
+    async fn has_input_focus(&self, window_id: u32) -> fdo::Result<bool> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .get_one_xprop(window_id, GamescopeAtom::SteamInputFocus)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default() != 0)
+    }
+
     /// Get the external overlay property for the given window
     async fn get_external_overlay(&self, window_id: u32) -> fdo::Result<u32> {
         self.ensure_connected().await;
@@ -748,6 +768,47 @@ impl DBusInterfacePrimary {
         Ok(())
     }
 
+    /// Set the input focus and overlay atoms on the given window with a single
+    /// flush, so a toggle can never be split across two gamescope focus passes.
+    async fn set_window_state(
+        &self,
+        window_id: u32,
+        input_focus: u32,
+        overlay: u32,
+    ) -> fdo::Result<()> {
+        self.ensure_connected().await;
+        self.xwayland
+            .set_window_state(window_id, input_focus, overlay)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(())
+    }
+
+    /// Returns the current GAMESCOPE_INPUT_COUNTER value. Gamescope bumps it
+    /// every time input is routed into the composite.
+    async fn get_input_counter(&self) -> fdo::Result<u32> {
+        self.ensure_connected().await;
+        let root_id = self
+            .xwayland
+            .get_root_window_id()
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        let value = self
+            .xwayland
+            .get_one_xprop(root_id, GamescopeAtom::InputCounter)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default())
+    }
+
+    /// Get the notification status for the given window. A non-zero value means
+    /// a notification is currently shown on the window.
+    async fn get_notification(&self, window_id: u32) -> fdo::Result<u32> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .get_one_xprop(window_id, GamescopeAtom::SteamNotification)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default())
+    }
+
     /// Set the given window as a notification. This should be set to "1" when some
     /// UI wants to be shown but not intercept input.
     async fn set_notification(&self, window_id: u32, value: u32) -> fdo::Result<()> {
@@ -791,6 +852,25 @@ impl DBusInterfacePrimary {
         self.ensure_connected().await;
         self.xwayland
             .remove_baselayer_app_id()
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(())
+    }
+
+    /// Returns all of the currently set manual app focus ids
+    async fn get_baselayer_app_ids(&self) -> fdo::Result<Vec<u32>> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .get_baselayer_app_ids()
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default())
+    }
+
+    /// Focuses the apps with the given app ids
+    async fn set_baselayer_app_ids(&self, app_ids: Vec<u32>) -> fdo::Result<()> {
+        self.ensure_connected().await;
+        self.xwayland
+            .set_baselayer_app_ids(app_ids)
             .map_err(|err| fdo::Error::Failed(err.to_string()))?;
         Ok(())
     }

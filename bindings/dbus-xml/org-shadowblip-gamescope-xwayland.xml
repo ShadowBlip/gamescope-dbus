@@ -20,12 +20,6 @@
     <signal name="BaselayerWindowUpdated">
     </signal>
     <!--
-     Fires when a new window is created
-     -->
-    <signal name="WindowCreated">
-      <arg name="window_id" type="u"/>
-    </signal>
-    <!--
      Sets the given window as the main launcher app. This will set an X window
      property called STEAM_GAME to 769 (Steam), which will make Gamescope
      treat the window as the main overlay.

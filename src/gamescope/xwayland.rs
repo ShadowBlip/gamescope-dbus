@@ -434,19 +434,6 @@ impl DBusInterfacePrimary {
         Ok(rx)
     }
 
-    /// Starts a new thread listening for window created events. Returns
-    /// a receiver channel where changes will be sent to. This is usually used
-    /// to process DBus property changes outside of the dispatched handler
-    #[deprecated(
-        since = "1.5.0",
-        note = "please use `listen_for_window_lifecycle` instead"
-    )]
-    pub fn listen_for_window_created(&self) -> Result<Receiver<u32>, Box<dyn Error>> {
-        #[allow(deprecated)]
-        let (_, rx) = self.xwayland.listen_for_window_created()?;
-        Ok(rx)
-    }
-
     /// Returns a reference to the dbus interface
     async fn get_interface(&self) -> Result<zbus::InterfaceRef<DBusInterfacePrimary>, zbus::Error> {
         self.dbus
@@ -746,11 +733,6 @@ impl DBusInterfacePrimary {
     #[dbus_interface(signal)]
     async fn baselayer_window_updated(ctxt: &SignalContext<'_>) -> zbus::Result<()>;
 
-    /// Fires when a new window is created
-    #[dbus_interface(signal)]
-    #[deprecated(since = "1.5.0", note = "please use `window_lifecycle` instead")]
-    async fn window_created(ctxt: &SignalContext<'_>, window_id: u32) -> zbus::Result<()>;
-
     /// Sets the given window as the main launcher app. This will set an X window
     /// property called STEAM_GAME to 769 (Steam), which will make Gamescope
     /// treat the window as the main overlay.
@@ -977,33 +959,6 @@ pub async fn dispatch_primary_property_changes(
     Ok(())
 }
 
-/// Listen for windows created and emit the appropriate DBus signals. This is
-/// split into two methods to bridge the gap between the sync world and the async
-/// world.
-#[deprecated(
-    since = "1.5.0",
-    note = "please use `dispatch_window_lifecycle` instead"
-)]
-pub async fn dispatch_primary_window_created(
-    conn: zbus::Connection,
-    path: String,
-    rx: Receiver<u32>,
-) -> Result<(), Box<dyn Error>> {
-    tokio::task::spawn_blocking(move || {
-        log::debug!("Started listening for windows created");
-
-        // Wait for events from the channel and dispatch them to the DBus interface
-        while let Ok(event) = rx.recv() {
-            log::debug!("Got window created event: {:?}", event);
-            #[allow(deprecated)]
-            dispatch_window_created_to_dbus(conn.clone(), path.clone(), event);
-        }
-        log::warn!("Stopped listening for windows created");
-    });
-
-    Ok(())
-}
-
 /// Listen for windows lifecycle and emit the appropriate DBus signals. This is
 /// split into two methods to bridge the gap between the sync world and the async
 /// world.
@@ -1142,32 +1097,6 @@ fn dispatch_property_change_to_dbus(conn: zbus::Connection, path: String, event:
             GamescopeAtom::BaselayerWindow => DBusInterfacePrimary::baselayer_window_updated,
             GamescopeAtom::BaselayerAppId => DBusInterfacePrimary::baselayer_app_id_updated
         });
-    });
-}
-
-/// Dispatch the given event to DBus using async
-#[deprecated(
-    since = "1.5.0",
-    note = "please use `dispatch_window_lifecycle_to_dbus` instead"
-)]
-fn dispatch_window_created_to_dbus(conn: zbus::Connection, path: String, value: u32) {
-    tokio::task::spawn(async move {
-        // Get the object instance at the given path so we can send DBus signal
-        // updates
-        let iface_ref = conn
-            .object_server()
-            .interface::<_, DBusInterfacePrimary>(path)
-            .await
-            .expect("Unable to get reference to DBus interface");
-
-        log::debug!("Got window created for window_id: {:?}", value);
-
-        #[allow(deprecated)]
-        DBusInterfacePrimary::window_created(iface_ref.signal_context(), value)
-            .await
-            .unwrap_or_else(|error| {
-                log::warn!("Unable to signal window created event: {:?}", error);
-            });
     });
 }
 

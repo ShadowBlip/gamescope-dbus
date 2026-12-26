@@ -255,17 +255,6 @@
 
 
 
-#### WindowCreated
-
-
-
-##### Arguments
-
-| Name | Direction | Type | Description |
-| --- | :---: | :---: | --- |
-  | **window\_id** | ** | *u* |  |
-  
-
 ## org.freedesktop.DBus.Introspectable
 
 ### Methods

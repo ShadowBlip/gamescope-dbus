@@ -433,8 +433,6 @@ impl Manager {
                     self.dbus.clone(),
                 )?;
                 let property_changes_rx = primary.listen_for_property_changes()?;
-                #[allow(deprecated)]
-                let window_created_rx = primary.listen_for_window_created()?;
                 self.dbus.object_server().at(path.clone(), primary).await?;
 
                 // Propagate gamescope changes to DBus signals
@@ -445,14 +443,6 @@ impl Manager {
                 )
                 .await?;
 
-                // Propagate gamescope changes to DBus signals
-                #[allow(deprecated)]
-                xwayland::dispatch_primary_window_created(
-                    self.dbus.clone(),
-                    path.clone(),
-                    window_created_rx,
-                )
-                .await?;
             }
 
             self.dbus.object_server().at(path.clone(), instance).await?;

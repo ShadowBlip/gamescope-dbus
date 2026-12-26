@@ -332,10 +332,17 @@ impl Manager {
 
         log::info!("XWayland was removed: {}", name);
         let path = ObjectPath::from_string_unchecked(dbus_path.to_owned());
-        self.dbus
+
+        // Tolerate removal errors, because the map entry must always be
+        // cleared or every future update fails on the same stale entry.
+        if let Err(e) = self
+            .dbus
             .object_server()
             .remove::<xwayland::DBusInterface, ObjectPath>(path.clone())
-            .await?;
+            .await
+        {
+            log::warn!("Failed to remove XWayland interface at {path}: {e:?}");
+        }
         let _ = self
             .dbus
             .object_server()

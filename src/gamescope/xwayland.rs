@@ -36,8 +36,9 @@ impl DBusInterface {
     ) -> Result<DBusInterface, Box<dyn Error>> {
         let mut xwayland = XWayland::new(name.clone());
 
-        // Retry connection with backoff since XWayland may not be fully ready
-        const MAX_TRIES: u8 = 3;
+        // Retry connection with backoff, because the X display may still be
+        // coming up when gamescope starts.
+        const MAX_TRIES: u8 = 5;
         for attempt in 1..=MAX_TRIES {
             match xwayland.connect() {
                 Ok(()) => break,
@@ -48,7 +49,7 @@ impl DBusInterface {
                     }
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            std::thread::sleep(std::time::Duration::from_secs(2));
         }
 
         let watched_windows = Vec::new();

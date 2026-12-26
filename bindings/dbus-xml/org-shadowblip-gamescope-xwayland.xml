@@ -75,6 +75,14 @@
      Set the given window as a notification. This should be set to "1" when some
      UI wants to be shown but not intercept input.
      -->
+    <!--
+     Get the notification status for the given window. A non-zero value means a
+     notification is currently shown on the window
+     -->
+    <method name="GetNotification">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="u" direction="out"/>
+    </method>
     <method name="SetNotification">
       <arg name="window_id" type="u" direction="in"/>
       <arg name="value" type="u" direction="in"/>
@@ -275,6 +283,20 @@
     <method name="GetAllWindows">
       <arg name="window_id" type="u" direction="in"/>
       <arg type="au" direction="out"/>
+    </method>
+    <!--
+     Returns true if the given window still exists on this XWayland instance
+     -->
+    <method name="HasWindow">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="b" direction="out"/>
+    </method>
+    <!--
+     Returns true if the given window currently intercepts input
+     -->
+    <method name="HasInputFocus">
+      <arg name="window_id" type="u" direction="in"/>
+      <arg type="b" direction="out"/>
     </method>
     <!--
      Returns the currently set app ID on the given window

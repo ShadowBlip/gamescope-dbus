@@ -300,6 +300,26 @@ impl DBusInterface {
         Ok(value)
     }
 
+    /// Returns true if the given window still exists on this XWayland instance
+    async fn has_window(&self, window_id: u32) -> fdo::Result<bool> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .has_window(window_id)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value)
+    }
+
+    /// Returns true if the given window currently intercepts input
+    async fn has_input_focus(&self, window_id: u32) -> fdo::Result<bool> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .get_one_xprop(window_id, GamescopeAtom::SteamInputFocus)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default() != 0)
+    }
+
     /// Get the external overlay property for the given window
     async fn get_external_overlay(&self, window_id: u32) -> fdo::Result<u32> {
         self.ensure_connected().await;
@@ -774,6 +794,17 @@ impl DBusInterfacePrimary {
         let value = self
             .xwayland
             .get_one_xprop(root_id, GamescopeAtom::InputCounter)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        Ok(value.unwrap_or_default())
+    }
+
+    /// Get the notification status for the given window. A non-zero value means
+    /// a notification is currently shown on the window.
+    async fn get_notification(&self, window_id: u32) -> fdo::Result<u32> {
+        self.ensure_connected().await;
+        let value = self
+            .xwayland
+            .get_one_xprop(window_id, GamescopeAtom::SteamNotification)
             .map_err(|err| fdo::Error::Failed(err.to_string()))?;
         Ok(value.unwrap_or_default())
     }

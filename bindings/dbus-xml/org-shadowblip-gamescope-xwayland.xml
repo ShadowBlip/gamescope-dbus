@@ -292,9 +292,26 @@
       <arg name="is_primary" type="b"/>
     </signal>
     <!--
+     Emitted when a child window is created under a watched window.
+     -->
+    <signal name="WindowChildCreated">
+      <arg name="parent" type="u"/>
+      <arg name="child" type="u"/>
+    </signal>
+    <!--
+     Emitted when a watched window's child window is destroyed. Closing a
+     Steam popup destroys its child window, so this is the close event.
+     -->
+    <signal name="WindowChildDestroyed">
+      <arg name="parent" type="u"/>
+      <arg name="child" type="u"/>
+    </signal>
+    <!--
      Start watching the given window. The [WindowPropertyChanged] signal
-     will fire whenever a window property changes on the window. Use
-     [UnwatchWindow] to stop watching the given window.
+     will fire whenever a window property or its geometry changes on the
+     window. Geometry changes are reported with the property name "Geometry".
+     Child window births and deaths are reported over [WindowChildCreated]
+     and [WindowChildDestroyed]. Use [UnwatchWindow] to stop watching.
      -->
     <method name="WatchWindow">
       <arg name="window_id" type="u" direction="in"/>

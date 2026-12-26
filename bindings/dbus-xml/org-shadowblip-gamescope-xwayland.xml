@@ -292,9 +292,18 @@
       <arg name="is_primary" type="b"/>
     </signal>
     <!--
+     Emitted when a child window is created under a watched window.
+     -->
+    <signal name="WindowChildCreated">
+      <arg name="parent" type="u"/>
+      <arg name="child" type="u"/>
+    </signal>
+    <!--
      Start watching the given window. The [WindowPropertyChanged] signal
-     will fire whenever a window property changes on the window. Use
-     [UnwatchWindow] to stop watching the given window.
+     will fire whenever a window property or its geometry changes on the
+     window. Geometry changes are reported with the property name "Geometry".
+     Child windows created under the window are reported over
+     [WindowChildCreated]. Use [UnwatchWindow] to stop watching.
      -->
     <method name="WatchWindow">
       <arg name="window_id" type="u" direction="in"/>

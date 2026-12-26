@@ -19,6 +19,12 @@
 | **FocusedWindow** | *read* | *u* |  |
 | **FpsLimit** | *readwrite* | *u* |  |
 | **OverlayFocused** | *read* | *b* |  |
+| **HdrSupported** | *read* | *b* |  |
+| **HdrEnabled** | *readwrite* | *b* |  |
+| **IsDisplayExternal** | *read* | *b* |  |
+| **DisplayRefreshRate** | *read* | *u* |  |
+| **VrrSupported** | *read* | *b* |  |
+| **VrrEnabled** | *readwrite* | *b* |  |
 
 ### Methods
 
@@ -81,6 +87,42 @@
   | **value** | *in* | *u* |  |
   
 
+#### SetWindowState
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **window\_id** | *in* | *u* |  |
+  | **input\_focus** | *in* | *u* |  |
+  | **overlay** | *in* | *u* |  |
+  
+
+#### GetInputCounter
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **** | *out* | *u* |  |
+  
+
+#### GetNotification
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **window\_id** | *in* | *u* |  |
+  | **** | *out* | *u* |  |
+  
+
 #### SetNotification
 
 
@@ -103,6 +145,20 @@
 | --- | :---: | :---: | --- |
   | **window\_id** | *in* | *u* |  |
   | **value** | *in* | *u* |  |
+  
+
+#### SetModeControl
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **xwayland\_id** | *in* | *u* |  |
+  | **width** | *in* | *u* |  |
+  | **height** | *in* | *u* |  |
+  | **super\_res** | *in* | *u* |  |
   
 
 #### GetBaselayerAppId
@@ -131,6 +187,28 @@
 
 
 
+
+#### GetBaselayerAppIds
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **** | *out* | *au* |  |
+  
+
+#### SetBaselayerAppIds
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **app\_ids** | *in* | *au* |  |
+  
 
 #### GetBaselayerWindow
 
@@ -383,6 +461,54 @@
   | **** | *out* | *au* |  |
   
 
+#### HasWindow
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **window\_id** | *in* | *u* |  |
+  | **** | *out* | *b* |  |
+  
+
+#### HasInputFocus
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **window\_id** | *in* | *u* |  |
+  | **** | *out* | *b* |  |
+  
+
+#### GetGeometryForWindow
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **window\_id** | *in* | *u* |  |
+  | **geometry** | *out* | *(qqnn)* |  |
+  
+
+#### GetExternalOverlay
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **window\_id** | *in* | *u* |  |
+  | **** | *out* | *u* |  |
+  
+
 #### GetAppId
 
 
@@ -443,4 +569,29 @@
 | --- | :---: | :---: | --- |
   | **window** | ** | *u* |  |
   | **prop** | ** | *s* |  |
+  
+
+#### WindowLifecycle
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **event** | ** | *s* |  |
+  | **window\_id** | ** | *u* |  |
+  | **is\_primary** | ** | *b* |  |
+  
+
+#### WindowChildCreated
+
+
+
+##### Arguments
+
+| Name | Direction | Type | Description |
+| --- | :---: | :---: | --- |
+  | **parent** | ** | *u* |  |
+  | **child** | ** | *u* |  |
   

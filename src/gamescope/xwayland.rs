@@ -23,7 +23,7 @@ pub struct DBusInterface {
     xwayland: XWayland,
     dbus: Connection,
     watched_windows: Vec<u32>,
-    watch_handles: HashMap<u32, AbortHandle>,
+    watch_handles: HashMap<u32, Vec<AbortHandle>>,
 }
 
 impl DBusInterface {
@@ -152,9 +152,21 @@ impl DBusInterface {
         prop: String,
     ) -> zbus::Result<()>;
 
+    /// Emitted when a child window is created under a watched window. Steam
+    /// creates its popup windows lazily as children, so consumers should watch
+    /// the reported child to keep following it.
+    #[dbus_interface(signal)]
+    async fn window_child_created(
+        ctxt: &SignalContext<'_>,
+        parent: u32,
+        child: u32,
+    ) -> zbus::Result<()>;
+
     /// Start watching the given window. The [WindowPropertyChanged] signal
-    /// will fire whenever a window property changes on the window. Use
-    /// [UnwatchWindow] to stop watching the given window.
+    /// will fire whenever a window property or its geometry changes on the
+    /// window. Geometry changes are reported with the property name "Geometry".
+    /// Child windows created under the window are reported over
+    /// [WindowChildCreated]. Use [UnwatchWindow] to stop watching.
     async fn watch_window(&mut self, window_id: u32) -> fdo::Result<()> {
         self.ensure_connected().await;
         // If the window is already being watched, do nothing
@@ -162,58 +174,66 @@ impl DBusInterface {
             return Ok(());
         }
 
-        // Spawn a new thread to listen for property changes for the given window
-        let (_, rx) = self
+        // Open every listener before spawning any task, because a failed
+        // listen would otherwise leave tasks running that UnwatchWindow can no
+        // longer abort.
+        let (_, property_rx) = self
             .xwayland
             .listen_for_window_property_changes(window_id)
             .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        let (_, geometry_rx) = self
+            .xwayland
+            .listen_for_window_geometry_changes(window_id)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
+        let (_, child_rx) = self
+            .xwayland
+            .listen_for_window_lifecycle_on_window(window_id)
+            .map_err(|err| fdo::Error::Failed(err.to_string()))?;
 
-        // Create a closure to run whenever a property changes on this window
-        let dispatch_to_dbus = |conn: Connection, path: String, event: String, id: u32| {
-            tokio::task::spawn(async move {
-                // Get the object instance at the given path so we can send DBus signal
-                // updates
-                let Ok(iface_ref) = conn
-                    .object_server()
-                    .interface::<_, DBusInterface>(path)
-                    .await
-                else {
-                    log::warn!("Not able to find dbus interface when watching window");
-                    return;
-                };
-
-                log::trace!("[dispatch_to_dbus] Got property change event: {:?}", event);
-
-                // Emit the property changed signal for this window
-                DBusInterface::window_property_changed(iface_ref.signal_context(), id, event)
-                    .await
-                    .unwrap_or_else(|error| {
-                        log::warn!("Unable to signal value change: {:?}", error)
-                    });
-            });
-        };
-
-        // Spawn a task to process the messages in the receiver
         let conn = self.dbus.clone();
         let path = self.path.clone();
-        let handle = tokio::task::spawn_blocking(move || {
-            log::debug!(
-                "Started listening for property changes for window {}",
-                window_id
-            );
-
-            // Wait for events from the channel and dispatch them to the DBus interface
-            while let Ok(event) = rx.recv() {
-                // log::trace!("Got property change event: {:?}", event);
-                dispatch_to_dbus(conn.clone(), path.clone(), event, window_id);
-            }
-            log::warn!("Stopped listening for property changes");
-        })
-        .abort_handle();
+        let property_handle = spawn_watch_loop(
+            property_rx,
+            conn.clone(),
+            path.clone(),
+            window_id,
+            "property changes",
+            move |conn, path, prop| {
+                dispatch_window_property_change_to_dbus(conn, path, prop, window_id)
+            },
+        );
+        let geometry_handle = spawn_watch_loop(
+            geometry_rx,
+            conn.clone(),
+            path.clone(),
+            window_id,
+            "geometry changes",
+            // Geometry is not an X property, so it is reported with a fixed name.
+            move |conn, path, _| {
+                dispatch_window_property_change_to_dbus(conn, path, "Geometry".into(), window_id)
+            },
+        );
+        let child_handle = spawn_watch_loop(
+            child_rx,
+            conn,
+            path,
+            window_id,
+            "child windows",
+            move |conn, path, (event, child)| {
+                // Only child births are reported, a consumer of children has no
+                // use for the Destroyed half of the lifecycle feed.
+                if matches!(event, WindowLifecycleEvent::Created) {
+                    dispatch_window_child_created_to_dbus(conn, path, window_id, child)
+                }
+            },
+        );
 
         // Add to the list of windows we're watching
         self.watched_windows.push(window_id);
-        self.watch_handles.insert(window_id, handle);
+        self.watch_handles.insert(
+            window_id,
+            vec![property_handle, geometry_handle, child_handle],
+        );
 
         Ok(())
     }
@@ -229,8 +249,10 @@ impl DBusInterface {
 
         // Remove the element and stop watching
         self.watched_windows.remove(index.unwrap());
-        let handle = self.watch_handles.remove(&window_id).unwrap();
-        handle.abort();
+        let handles = self.watch_handles.remove(&window_id).unwrap();
+        for handle in handles {
+            handle.abort();
+        }
 
         Ok(())
     }
@@ -1014,17 +1036,83 @@ pub async fn dispatch_window_lifecycle(
     Ok(())
 }
 
-/// Dispatch the given event to DBus using async
+/// Spawn a blocking task that feeds events from a window listener into the
+/// given dispatch function. Aborting the returned handle stops the task.
+fn spawn_watch_loop<T: Send + 'static>(
+    rx: Receiver<T>,
+    conn: Connection,
+    path: String,
+    window_id: u32,
+    kind: &'static str,
+    on_event: impl Fn(Connection, String, T) + Send + 'static,
+) -> AbortHandle {
+    tokio::task::spawn_blocking(move || {
+        log::debug!("Started listening for {kind} on window {}", window_id);
+        while let Ok(event) = rx.recv() {
+            on_event(conn.clone(), path.clone(), event);
+        }
+        log::warn!("Stopped listening for {kind} on window {}", window_id);
+    })
+    .abort_handle()
+}
+
+/// Look up the DBus interface at the given object path, logging a miss.
+async fn iface_ref<I: zbus::Interface>(
+    conn: &Connection,
+    path: String,
+) -> Option<zbus::InterfaceRef<I>> {
+    conn.object_server()
+        .interface::<_, I>(path)
+        .await
+        .inspect_err(|error| log::warn!("Not able to find dbus interface: {error:?}"))
+        .ok()
+}
+
+/// Emit a [WindowChildCreated] signal for the given parent and child window
+fn dispatch_window_child_created_to_dbus(
+    conn: zbus::Connection,
+    path: String,
+    parent: u32,
+    child: u32,
+) {
+    tokio::task::spawn(async move {
+        let Some(iface_ref) = iface_ref::<DBusInterface>(&conn, path).await else {
+            return;
+        };
+
+        DBusInterface::window_child_created(iface_ref.signal_context(), parent, child)
+            .await
+            .unwrap_or_else(|error| log::warn!("Unable to signal child creation: {:?}", error));
+    });
+}
+
+/// Emit a [WindowPropertyChanged] signal for the given window and event name
+fn dispatch_window_property_change_to_dbus(
+    conn: zbus::Connection,
+    path: String,
+    event: String,
+    id: u32,
+) {
+    tokio::task::spawn(async move {
+        let Some(iface_ref) = iface_ref::<DBusInterface>(&conn, path).await else {
+            return;
+        };
+
+        log::trace!(
+            "[dispatch_window_property_change_to_dbus] Got event: {:?}",
+            event
+        );
+
+        // Emit the property changed signal for this window
+        DBusInterface::window_property_changed(iface_ref.signal_context(), id, event)
+            .await
+            .unwrap_or_else(|error| log::warn!("Unable to signal value change: {:?}", error));
+    });
+}
+
 fn dispatch_property_change_to_dbus(conn: zbus::Connection, path: String, event: String) {
     tokio::task::spawn(async move {
-        // Get the object instance at the given path so we can send DBus signal
-        // updates
-        let Ok(iface_ref) = conn
-            .object_server()
-            .interface::<_, DBusInterfacePrimary>(path)
-            .await
-        else {
-            log::warn!("Not able to find dbus interface to dispatch property change event");
+        let Some(iface_ref) = iface_ref::<DBusInterfacePrimary>(&conn, path).await else {
             return;
         };
 
@@ -1091,14 +1179,7 @@ fn dispatch_window_lifecycle_to_dbus(
     is_primary: bool,
 ) {
     tokio::task::spawn(async move {
-        // Get the object instance at the given path so we can send DBus signal
-        // updates
-        let Ok(iface_ref) = conn
-            .object_server()
-            .interface::<_, DBusInterface>(path)
-            .await
-        else {
-            log::warn!("Not able to find dbus interface to dispatch window lifecycle event");
+        let Some(iface_ref) = iface_ref::<DBusInterface>(&conn, path).await else {
             return;
         };
 

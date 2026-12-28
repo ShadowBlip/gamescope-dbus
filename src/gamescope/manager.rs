@@ -332,10 +332,17 @@ impl Manager {
 
         log::info!("XWayland was removed: {}", name);
         let path = ObjectPath::from_string_unchecked(dbus_path.to_owned());
-        self.dbus
+
+        // Tolerate removal errors, because the map entry must always be
+        // cleared or every future update fails on the same stale entry.
+        if let Err(e) = self
+            .dbus
             .object_server()
             .remove::<xwayland::DBusInterface, ObjectPath>(path.clone())
-            .await?;
+            .await
+        {
+            log::warn!("Failed to remove XWayland interface at {path}: {e:?}");
+        }
         let _ = self
             .dbus
             .object_server()
@@ -426,8 +433,6 @@ impl Manager {
                     self.dbus.clone(),
                 )?;
                 let property_changes_rx = primary.listen_for_property_changes()?;
-                #[allow(deprecated)]
-                let window_created_rx = primary.listen_for_window_created()?;
                 self.dbus.object_server().at(path.clone(), primary).await?;
 
                 // Propagate gamescope changes to DBus signals
@@ -438,14 +443,6 @@ impl Manager {
                 )
                 .await?;
 
-                // Propagate gamescope changes to DBus signals
-                #[allow(deprecated)]
-                xwayland::dispatch_primary_window_created(
-                    self.dbus.clone(),
-                    path.clone(),
-                    window_created_rx,
-                )
-                .await?;
             }
 
             self.dbus.object_server().at(path.clone(), instance).await?;
